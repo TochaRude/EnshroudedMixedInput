@@ -16,6 +16,23 @@ const (
 	evaluateCallRelOffset   = 32 // E8 rel32
 	evaluateCallEnd         = 36
 	activeStoreDispOffset   = 38 // 88 86 disp32
+
+	cursorVisibilityOverlayModeJumpOffset = 15  // 75 rel8 (overlay/UI cursor request branch)
+	cursorVisibilityWorldModeJumpOffset   = 88  // 75 rel8 (in-game menu/inventory branch)
+	cursorVisibilityMenuModeJumpOffset    = 157 // 75 rel8 (out-of-game main menu branch)
+	cursorVisibilitySetCallRelOffset      = 173 // E8 rel32 (call window->setMouseCursorVisible)
+	cursorVisibilitySetCallEnd            = 177
+
+	dispatchInputSetUiGamepadModeRelOffset = 64 // E8 rel32 (call ui->setGamepadMode)
+	dispatchInputSetUiGamepadModeEnd       = 68
+
+	setMouseCursorVisibleApplyCallOffset    = 0x75 // E8 opcode
+	setMouseCursorVisibleApplyCallRelOffset = 0x76 // E8 rel32 (call applyWindowParams)
+	setMouseCursorVisibleApplyCallEnd       = 0x7a
+	windowParamsCursorIconOffset            = 0x28
+	windowParamsCursorIconMask              = 0x80 // bit 7 = cursor icon field
+
+	mouseMoveCursorCheckDispOffset = 12 // disp32 of cmp [r14+0xa8], bl
 )
 
 // void updateInputModeFromEvent(actions, const event *)
@@ -107,3 +124,52 @@ var AddDirectionalActionInputPattern = pattern.MustParse(
 	"48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B DA 41 0F B6 F0 48 8B F9 " +
 		"40 0F B6 D6 48 8B CB 41 0F B6 E9 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 44 0F B6 C5 40 0F B6 D6 " +
 		"48 8B CB E8 ?? ?? ?? ?? 4C 8B 4C 24 ?? 45 33 C0 40 0F B6 D6 48 8B C8 48 8B D8 E8")
+
+// Main-loop cursor visibility decision before window->setMouseCursorVisible(dl).
+// Each of the three branches (UI cursor request, in-game menus/inventory, and out-of-game menu)
+// checks getInputMode() == KeyboardMouse (0) via test al, al; jne rel8 (75 rel8) at offsets
+// +15, +88, and +157.
+var UpdateCursorVisibilityPattern = pattern.MustParse(
+	"48 8B 0F 48 85 C9 74 ?? E8 ?? ?? ?? ?? 84 C0 75 ?? " +
+		"48 8B 8E ?? ?? ?? ?? 48 85 C9 74 ?? E8 ?? ?? ?? ?? 84 C0 74 ?? B2 01 EB ?? " +
+		"48 8B 86 ?? ?? ?? ?? 48 85 C0 74 ?? 38 58 ?? 74 ?? " +
+		"48 8B B8 ?? ?? ?? ?? 48 85 FF 74 ?? 48 8B 8F ?? ?? ?? ?? " +
+		"E8 ?? ?? ?? ?? 0F B6 C8 84 C0 75 ?? " +
+		"48 39 9F ?? ?? ?? ?? 75 ?? B2 01 EB ?? " +
+		"0F B6 8F ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 75 ?? " +
+		"0F B6 8F ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 74 ?? B2 01 EB ?? " +
+		"48 8B 0F 48 85 C9 74 ?? E8 ?? ?? ?? ?? 0F B6 C8 84 C0 75 ?? B2 01 EB ?? " +
+		"32 D2 48 8B 8E ?? ?? ?? ?? E8")
+
+// Input event dispatcher that updates InputMode and forwards the gamepad flag to UI.
+var DispatchInputEventPattern = pattern.MustParse(
+	"48 89 5C 24 08 57 48 83 EC 20 48 8B D9 48 8B FA " +
+		"48 8B 89 ?? ?? ?? ?? 48 85 C9 74 ?? " +
+		"E8 ?? ?? ?? ?? " +
+		"48 8B 8B ?? ?? ?? ?? " +
+		"E8 ?? ?? ?? ?? " +
+		"48 8B 8B ?? ?? ?? ?? " +
+		"3C 01 88 83 ?? ?? ?? ?? 0F 94 C2 " +
+		"E8 ?? ?? ?? ??")
+
+// Inventory item grabbing/drag-and-drop animation layer (doItemGrabbingLayer).
+var DoItemGrabbingLayerPattern = pattern.MustParse(
+	"40 55 53 57 41 57 " +
+		"48 8D AC 24 ?? ?? ?? ?? " +
+		"48 81 EC ?? ?? ?? ?? " +
+		"48 8B F9 " +
+		"48 8D 99 ?? ?? ?? ?? " +
+		"48 8B 0D ?? ?? ?? ?? " +
+		"4C 8B FA " +
+		"E8 ?? ?? ?? ?? " +
+		"84 C0 75 05 66 C7 03 00 01")
+
+// WM_MOUSEMOVE check that snaps the cursor back and swallows the event while the cursor icon (+0xa8) is hidden.
+// Patching +0xa8 -> +0xa9 (cursorLockMode) and jne (0x75) -> je (0x74) keeps cursor locking in 3D gameplay while
+// allowing WM_MOUSEMOVE to emit MouseMove events in menus even when the cursor icon is visually hidden.
+var MouseMoveHiddenCursorCheckPattern = pattern.MustParse(
+	"41 38 9E ?? ?? ?? ?? 74 ?? " +
+		"41 38 9E ?? ?? ?? ?? 75 ?? " +
+		"41 38 9E ?? ?? ?? ?? 74 ?? " +
+		"85 C9 79 ?? 8B CB EB ?? " +
+		"41 8B 86 ?? ?? ?? ?? 3B C8 0F 4F C8")

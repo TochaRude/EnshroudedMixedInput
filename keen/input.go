@@ -12,6 +12,18 @@ const (
 type InputEventType byte
 
 const (
+	InputEventTypeOffset           = 0x0c
+	InputEventStickXOffset         = 0x1c
+	InputEventStickYOffset         = 0x20
+	InputEventStickPrevXOffset     = 0x24
+	InputEventStickPrevYOffset     = 0x28
+	InputEventStickThresholdOffset = 0x2c
+)
+
+const (
+	InputEventTypeGamepadFirst          InputEventType = 2
+	InputEventTypeGamepadAxis           InputEventType = 5
+	InputEventTypeGamepadLast           InputEventType = 5
 	InputEventTypeMouseDown             InputEventType = 9
 	InputEventTypeMouseUp               InputEventType = 10
 	InputEventTypeMouseMove             InputEventType = 11

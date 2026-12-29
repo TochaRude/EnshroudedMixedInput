@@ -3,9 +3,18 @@
 Mixed input for [Enshrouded](https://store.steampowered.com/app/1203220/Enshrouded/):
 use a gamepad and mouse **at the same time**, without the game switching between them.
 
+> Fork of [Alia5/EnshroudedMixedInput](https://github.com/Alia5/EnshroudedMixedInput), reworked with the help of Antigravity and a local AI.
+
 - Mouse input no longer switches the game to keyboard/mouse mode. Keyboard input still does.
 - While in gamepad mode, mouse buttons, mouse look and the other keyboard/mouse bindings work alongside the gamepad.
 - In gamepad mode, mouse look follows the gamepad "invert camera" setting.
+
+## Fork Changes & Features
+
+- **Dynamic menu cursor in gamepad mode:** Keeps the mouse cursor hidden while navigating menus (including the main menu and inventory) with controller buttons or sticks, and shows it immediately when touching a trackpad or moving/clicking a mouse (works with Steam Input *Mouse Region*, *As Absolute Mouse*, *As Mouse*, and standard desktop mice).
+- **Auto-hide idle timeout:** Automatically hides the menu cursor again after 1.5 seconds of mouse inactivity (paused while holding a mouse button) or immediately on controller input. Disabled in keyboard/mouse mode so standard MKB behavior is unchanged.
+- **Reliable menu mouse routing:** Keeps the cursor unlocked and routed to the UI while menus are open, preventing clicks from falling through to gameplay actions (such as heavy attacks).
+- **Inventory drag-and-drop animation:** Enables the mouse-following item grabbing animation in the inventory while keeping controller button prompts and gamepad mode active.
 
 ## Installation
 

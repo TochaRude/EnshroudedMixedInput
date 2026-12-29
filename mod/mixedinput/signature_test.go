@@ -32,6 +32,26 @@ func TestSignatures(t *testing.T) {
 			Err:     nil,
 		},
 		{
+			Name:    "SUCCESS_UpdateCursorVisibility",
+			Pattern: mixedinput.UpdateCursorVisibilityPattern,
+			Err:     nil,
+		},
+		{
+			Name:    "SUCCESS_DispatchInputEvent",
+			Pattern: mixedinput.DispatchInputEventPattern,
+			Err:     nil,
+		},
+		{
+			Name:    "SUCCESS_DoItemGrabbingLayer",
+			Pattern: mixedinput.DoItemGrabbingLayerPattern,
+			Err:     nil,
+		},
+		{
+			Name:    "SUCCESS_MouseMoveHiddenCursorCheck",
+			Pattern: mixedinput.MouseMoveHiddenCursorCheckPattern,
+			Err:     nil,
+		},
+		{
 			Name:    "FAIL_AmbiguousPattern",
 			Pattern: pattern.MustParse("48 8B 07"),
 			Err:     hook.ErrAmbiguousMatch,
