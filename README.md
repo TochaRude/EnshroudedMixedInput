@@ -15,6 +15,7 @@ use a gamepad and mouse **at the same time**, without the game switching between
 - **Auto-hide idle timeout:** Automatically hides the menu cursor again after 1.5 seconds of mouse inactivity (paused while holding a mouse button) or immediately on controller input. Disabled in keyboard/mouse mode so standard MKB behavior is unchanged.
 - **Reliable menu mouse routing:** Keeps the cursor unlocked and routed to the UI while menus are open, preventing clicks from falling through to gameplay actions (such as heavy attacks).
 - **Inventory drag-and-drop animation:** Enables the mouse-following item grabbing animation in the inventory while keeping controller button prompts and gamepad mode active.
+- **World Map & Skill Tree mouse interaction:** Allows hovering and clicking locations, markers, and skill nodes directly with the trackpad/mouse cursor in gamepad mode (instead of moving the center reticle), while keeping analog trigger zoom (LT/RT) active without resetting the cursor.
 
 ## Installation
 

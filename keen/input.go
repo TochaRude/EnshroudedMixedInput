@@ -22,6 +22,7 @@ const (
 
 const (
 	InputEventTypeGamepadFirst          InputEventType = 2
+	InputEventTypeGamepadTrigger        InputEventType = 4
 	InputEventTypeGamepadAxis           InputEventType = 5
 	InputEventTypeGamepadLast           InputEventType = 5
 	InputEventTypeMouseDown             InputEventType = 9

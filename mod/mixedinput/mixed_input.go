@@ -50,6 +50,8 @@ type MixedInput struct {
 	applyWindowParamsDetour         hook.Detour
 	setUiGamepadModeDetour          hook.Detour
 	doItemGrabbingLayerDetour       hook.Detour
+	doWorldMapDetour                hook.Detour
+	doSkillTreeDetour               hook.Detour
 	updateGameplayActionDetour      hook.Detour
 	addDirectionalActionInputDetour hook.Detour
 
@@ -57,13 +59,13 @@ type MixedInput struct {
 	actionEnabledOffset        uintptr
 	actionActiveOffset         uintptr
 
-	currentInputMode   atomic.Uint32
-	menuWantsCursor    atomic.Bool
-	wantMenuCursor     atomic.Bool
-	uiPtr              atomic.Uintptr
-	grabbingLayerDepth atomic.Int32
-	lastMouseEventNano atomic.Int64
-	mouseButtonsDown   atomic.Int32
+	currentInputMode     atomic.Uint32
+	menuWantsCursor      atomic.Bool
+	wantMenuCursor       atomic.Bool
+	uiPtr                atomic.Uintptr
+	mouseUiOverrideDepth atomic.Int32
+	lastMouseEventNano   atomic.Int64
+	mouseButtonsDown     atomic.Int32
 }
 
 func New() *MixedInput {
@@ -96,6 +98,8 @@ func (m *MixedInput) Installed() (bool, error) {
 		m.applyWindowParamsDetour.Installed() &&
 		m.setUiGamepadModeDetour.Installed() &&
 		m.doItemGrabbingLayerDetour.Installed() &&
+		m.doWorldMapDetour.Installed() &&
+		m.doSkillTreeDetour.Installed() &&
 		m.updateGameplayActionDetour.Installed() &&
 		m.addDirectionalActionInputDetour.Installed(), m.installErr
 }
@@ -104,6 +108,8 @@ func (m *MixedInput) Remove() error {
 	err := errors.Join(
 		m.addDirectionalActionInputDetour.Restore(),
 		m.updateGameplayActionDetour.Restore(),
+		m.doSkillTreeDetour.Restore(),
+		m.doWorldMapDetour.Restore(),
 		m.doItemGrabbingLayerDetour.Restore(),
 		m.setUiGamepadModeDetour.Restore(),
 		m.applyWindowParamsDetour.Restore(),
@@ -118,7 +124,7 @@ func (m *MixedInput) Remove() error {
 	m.currentInputMode.Store(0)
 	m.menuWantsCursor.Store(false)
 	m.wantMenuCursor.Store(false)
-	m.grabbingLayerDepth.Store(0)
+	m.mouseUiOverrideDepth.Store(0)
 	m.lastMouseEventNano.Store(0)
 	m.mouseButtonsDown.Store(0)
 
@@ -158,6 +164,16 @@ func (m *MixedInput) install() error {
 	doItemGrabbingLayer, err := hook.FindUniquePattern(module, image, DoItemGrabbingLayerPattern)
 	if err != nil {
 		return fmt.Errorf("doItemGrabbingLayer: %w", err)
+	}
+
+	doWorldMap, err := hook.FindUniquePattern(module, image, DoWorldMapPattern)
+	if err != nil {
+		return fmt.Errorf("doWorldMap: %w", err)
+	}
+
+	doSkillTree, err := hook.FindUniquePattern(module, image, DoSkillTreePattern)
+	if err != nil {
+		return fmt.Errorf("doSkillTree: %w", err)
 	}
 
 	mouseMoveCheck, err := hook.FindUniquePattern(module, image, MouseMoveHiddenCursorCheckPattern)
@@ -276,9 +292,27 @@ func (m *MixedInput) install() error {
 			m.mouseMoveUnlockedPatch.Restore(), m.restoreCursorVisibilityPatches(), m.mouseEventsKeepInputModePatch.Restore())
 	}
 
+	err = m.doWorldMapDetour.Apply(doWorldMap, syscall.NewCallback(m.doWorldMap))
+	if err != nil {
+		return errors.Join(fmt.Errorf("doWorldMap detour: %w", err),
+			m.doItemGrabbingLayerDetour.Restore(), m.setUiGamepadModeDetour.Restore(), m.applyWindowParamsDetour.Restore(),
+			m.setMouseCursorVisibleDetour.Restore(), m.updateInputModeFromEventDetour.Restore(),
+			m.mouseMoveUnlockedPatch.Restore(), m.restoreCursorVisibilityPatches(), m.mouseEventsKeepInputModePatch.Restore())
+	}
+
+	err = m.doSkillTreeDetour.Apply(doSkillTree, syscall.NewCallback(m.doSkillTree))
+	if err != nil {
+		return errors.Join(fmt.Errorf("doSkillTree detour: %w", err),
+			m.doWorldMapDetour.Restore(), m.doItemGrabbingLayerDetour.Restore(),
+			m.setUiGamepadModeDetour.Restore(), m.applyWindowParamsDetour.Restore(),
+			m.setMouseCursorVisibleDetour.Restore(), m.updateInputModeFromEventDetour.Restore(),
+			m.mouseMoveUnlockedPatch.Restore(), m.restoreCursorVisibilityPatches(), m.mouseEventsKeepInputModePatch.Restore())
+	}
+
 	err = m.updateGameplayActionDetour.Apply(updateGameplayAction, syscall.NewCallback(m.updateGameplayAction))
 	if err != nil {
 		return errors.Join(fmt.Errorf("updateGameplayAction: %w", err),
+			m.doSkillTreeDetour.Restore(), m.doWorldMapDetour.Restore(),
 			m.doItemGrabbingLayerDetour.Restore(), m.setUiGamepadModeDetour.Restore(),
 			m.applyWindowParamsDetour.Restore(), m.setMouseCursorVisibleDetour.Restore(),
 			m.updateInputModeFromEventDetour.Restore(), m.mouseMoveUnlockedPatch.Restore(),
@@ -288,10 +322,11 @@ func (m *MixedInput) install() error {
 	err = m.addDirectionalActionInputDetour.Apply(addDirectionalActionInput, syscall.NewCallback(m.addDirectionalActionInput))
 	if err != nil {
 		return errors.Join(fmt.Errorf("addDirectionalActionInput: %w", err),
-			m.updateGameplayActionDetour.Restore(), m.doItemGrabbingLayerDetour.Restore(),
-			m.setUiGamepadModeDetour.Restore(), m.applyWindowParamsDetour.Restore(),
-			m.setMouseCursorVisibleDetour.Restore(), m.updateInputModeFromEventDetour.Restore(),
-			m.mouseMoveUnlockedPatch.Restore(), m.restoreCursorVisibilityPatches(), m.mouseEventsKeepInputModePatch.Restore())
+			m.updateGameplayActionDetour.Restore(), m.doSkillTreeDetour.Restore(), m.doWorldMapDetour.Restore(),
+			m.doItemGrabbingLayerDetour.Restore(), m.setUiGamepadModeDetour.Restore(),
+			m.applyWindowParamsDetour.Restore(), m.setMouseCursorVisibleDetour.Restore(),
+			m.updateInputModeFromEventDetour.Restore(), m.mouseMoveUnlockedPatch.Restore(),
+			m.restoreCursorVisibilityPatches(), m.mouseEventsKeepInputModePatch.Restore())
 	}
 
 	m.log.Debug("hooked input mode and gameplay action evaluation",
@@ -302,6 +337,8 @@ func (m *MixedInput) install() error {
 		"applyWindowParams", fmt.Sprintf("%#x", applyWindowParams),
 		"setUiGamepadMode", fmt.Sprintf("%#x", setUiGamepadMode),
 		"doItemGrabbingLayer", fmt.Sprintf("%#x", doItemGrabbingLayer),
+		"doWorldMap", fmt.Sprintf("%#x", doWorldMap),
+		"doSkillTree", fmt.Sprintf("%#x", doSkillTree),
 		"mouseEventEntries", fmt.Sprintf("%#x", mouseEventEntries),
 		"updateGameplayAction", fmt.Sprintf("%#x", updateGameplayAction),
 		"evaluateGameplayActionHalf", fmt.Sprintf("%#x", m.evaluateGameplayActionHalf),
@@ -416,7 +453,8 @@ func (m *MixedInput) updateInputModeFromEvent(actions, event uintptr) uintptr {
 }
 
 func isGamepadInputEvent(event uintptr, eventType keen.InputEventType) bool {
-	if eventType < keen.InputEventTypeGamepadFirst || eventType > keen.InputEventTypeGamepadLast {
+	if eventType < keen.InputEventTypeGamepadFirst || eventType > keen.InputEventTypeGamepadLast ||
+		eventType == keen.InputEventTypeGamepadTrigger {
 		return false
 	}
 
@@ -494,12 +532,13 @@ func (m *MixedInput) setUiGamepadMode(ui, isGamepad uintptr) uintptr {
 	return result
 }
 
-func (m *MixedInput) doItemGrabbingLayer(inventoryState, uiView uintptr) uintptr {
-	if m.grabbingLayerDepth.Add(1) > 1 {
-		defer m.grabbingLayerDepth.Add(-1)
-		return m.doItemGrabbingLayerDetour.CallOriginal(inventoryState, uiView)
+func (m *MixedInput) withMouseUI(fn func() uintptr) uintptr {
+	if m.mouseUiOverrideDepth.Add(1) > 1 {
+		defer m.mouseUiOverrideDepth.Add(-1)
+
+		return fn()
 	}
-	defer m.grabbingLayerDepth.Add(-1)
+	defer m.mouseUiOverrideDepth.Add(-1)
 
 	ui := m.uiPtr.Load()
 	override := ui != 0 &&
@@ -508,15 +547,35 @@ func (m *MixedInput) doItemGrabbingLayer(inventoryState, uiView uintptr) uintptr
 		keen.InputMode(m.currentInputMode.Load()) == keen.InputModeGamepad
 
 	if override {
-		m.setUiGamepadModeDetour.CallOriginal(ui, 0)
 		defer func() {
 			restoreMode := uintptr(0)
 			if keen.InputMode(m.currentInputMode.Load()) == keen.InputModeGamepad {
 				restoreMode = 1
 			}
+
 			m.setUiGamepadModeDetour.CallOriginal(ui, restoreMode)
 		}()
+
+		m.setUiGamepadModeDetour.CallOriginal(ui, 0)
 	}
 
-	return m.doItemGrabbingLayerDetour.CallOriginal(inventoryState, uiView)
+	return fn()
+}
+
+func (m *MixedInput) doItemGrabbingLayer(inventoryState, uiView uintptr) uintptr {
+	return m.withMouseUI(func() uintptr {
+		return m.doItemGrabbingLayerDetour.CallOriginal(inventoryState, uiView)
+	})
+}
+
+func (m *MixedInput) doWorldMap(mapState uintptr) uintptr {
+	return m.withMouseUI(func() uintptr {
+		return m.doWorldMapDetour.CallOriginal(mapState)
+	})
+}
+
+func (m *MixedInput) doSkillTree(arg1, arg2 uintptr) uintptr {
+	return m.withMouseUI(func() uintptr {
+		return m.doSkillTreeDetour.CallOriginal(arg1, arg2)
+	})
 }

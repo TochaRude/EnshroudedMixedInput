@@ -52,6 +52,16 @@ func TestSignatures(t *testing.T) {
 			Err:     nil,
 		},
 		{
+			Name:    "SUCCESS_DoWorldMap",
+			Pattern: mixedinput.DoWorldMapPattern,
+			Err:     nil,
+		},
+		{
+			Name:    "SUCCESS_DoSkillTree",
+			Pattern: mixedinput.DoSkillTreePattern,
+			Err:     nil,
+		},
+		{
 			Name:    "FAIL_AmbiguousPattern",
 			Pattern: pattern.MustParse("48 8B 07"),
 			Err:     hook.ErrAmbiguousMatch,
